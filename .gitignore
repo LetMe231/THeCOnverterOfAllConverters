@@ -1,0 +1,37 @@
+# --- Virtualenv ---
+.venv/
+venv/
+ENV/
+env/
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+*.pyd
+*.pyo
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+*.log
+
+# --- Flask / app secrets ---
+.env
+instance/
+*.sqlite3
+
+# --- Your app temp folders ---
+uploads/
+outputs/
+
+# --- Build / packaging ---
+build/
+dist/
+*.egg-info/
+
+# --- IDEs / OS ---
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

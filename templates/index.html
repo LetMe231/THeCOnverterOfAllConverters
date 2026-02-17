@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>The Converter of All Converters</title>
+  <meta name="description" content="Convert audio, video, images, and documents between dozens of formats." />
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet" />
+
+  <!-- Main Stylesheet -->
+  <link rel="stylesheet" href="/static/css/style.css" />
+</head>
+<body>
+
+  <!-- Animated background layers -->
+  <div class="bg-gradient"></div>
+  <div class="bg-grid"></div>
+
+  <!-- Toast notification container -->
+  <div id="toast-container" class="toast-container"></div>
+
+  <div class="container">
+
+    <!-- Header -->
+    <header class="header">
+      <div>
+        <div class="header-title">
+          <div class="logo-icon">&#9889;</div>
+          <div>
+            <h1>The Converter of All Converters</h1>
+            <p class="subtitle">Convert any file &mdash; audio, video, images &amp; documents.</p>
+          </div>
+        </div>
+      </div>
+      <div class="engine-badges">
+        <span class="badge"><span class="badge-dot ffmpeg"></span> FFmpeg</span>
+        <span class="badge"><span class="badge-dot pandoc"></span> Pandoc</span>
+        <span class="badge"><span class="badge-dot lzstring"></span> LZ-String</span>
+      </div>
+    </header>
+
+    <!-- Stats -->
+    <div class="stats-bar">
+      <div class="stat">
+        <span class="stat-value" id="stat-total">&mdash;</span>
+        <span class="stat-label">Conversions</span>
+      </div>
+      <div class="stat">
+        <span class="stat-value" id="stat-engines">3</span>
+        <span class="stat-label">Engines</span>
+      </div>
+      <div class="stat">
+        <span class="stat-value">500</span>
+        <span class="stat-label">MB Max Upload</span>
+      </div>
+    </div>
+
+    <!-- Main Card -->
+    <div class="main-card" style="margin-top: 24px;">
+      <form id="convert-form" class="card-form" enctype="multipart/form-data">
+        <div class="card-grid">
+
+          <!-- Left: Drop Zone + Preview -->
+          <div class="left-col">
+            <div id="drop-zone" class="drop-zone">
+              <div class="drop-icon" id="drop-icon">&#128194;</div>
+              <div class="drop-title" id="drop-title">Drag &amp; drop your file(s) here</div>
+              <div class="drop-hint" id="drop-hint">or click anywhere to browse &bull; supports multiple files</div>
+              <input id="file-input" name="file" type="file" multiple required />
+            </div>
+
+            <!-- Live image preview -->
+            <div id="image-preview-wrap" class="image-preview-wrap">
+              <div class="preview-header">
+                <span class="options-section-label" style="margin:0;">Live Preview</span>
+                <button type="button" id="preview-reset" class="btn btn-secondary btn-xs" title="Reset all adjustments">Reset</button>
+              </div>
+              <div class="preview-viewport">
+                <img id="image-preview" class="image-preview" alt="Preview" />
+              </div>
+              <div class="preview-hint">Approximate preview &mdash; final output uses FFmpeg for accuracy.</div>
+            </div>
+
+            <!-- File info (shown after selection) -->
+            <div id="file-info" class="file-info">
+              <div id="file-info-icon" class="file-info-icon unknown">&#128206;</div>
+              <div class="file-info-details">
+                <div id="file-info-name" class="file-info-name">&mdash;</div>
+                <div id="file-info-meta" class="file-info-meta">&mdash;</div>
+              </div>
+              <button type="button" id="file-remove" class="file-remove" title="Remove file">&#10005;</button>
+            </div>
+
+            <!-- Status -->
+            <div class="status-bar">
+              <div id="status-indicator" class="status-indicator idle"></div>
+              <span id="status-text" class="status-text">Waiting for file...</span>
+            </div>
+
+            <!-- Progress Bar -->
+            <div id="progress-bar" class="progress-bar">
+              <div class="progress-fill"></div>
+            </div>
+          </div>
+
+          <!-- Right: Conversion Options -->
+          <div class="sidebar">
+
+            <div class="form-group">
+              <label class="form-label" for="conversion">Output Format</label>
+              <select id="conversion" name="conversion" class="form-select" required disabled>
+                <option value="">Upload a file first</option>
+              </select>
+            </div>
+
+            <!-- Dynamic options panel -->
+            <div id="options-panel" class="options-panel">
+              <div class="options-title">Conversion Settings</div>
+
+              <!-- ===== Audio options ===== -->
+              <div class="options-grid" id="audio-options" style="display:none;">
+                <div class="form-group" id="bitrate-group">
+                  <label class="form-label" for="bitrate">Bitrate</label>
+                  <select id="bitrate" name="bitrate" class="form-select">
+                    <option value="96k">96 kbps</option>
+                    <option value="128k">128 kbps</option>
+                    <option value="192k" selected>192 kbps</option>
+                    <option value="256k">256 kbps</option>
+                    <option value="320k">320 kbps</option>
+                  </select>
+                </div>
+              </div>
+
+              <!-- ===== Video options ===== -->
+              <div class="options-grid" id="video-options" style="display:none;">
+                <div class="form-group" id="crf-group">
+                  <label class="form-label" for="crf">Quality (CRF)</label>
+                  <input id="crf" name="crf" type="number" min="18" max="28" value="23" class="form-input" />
+                </div>
+              </div>
+
+              <!-- ===== Image options ===== -->
+              <div id="image-options" style="display:none;">
+
+                <!-- Section: Geometry -->
+                <div class="options-section-label">Geometry</div>
+                <div class="options-grid">
+                  <div class="form-group">
+                    <label class="form-label" for="width">Width <small>(px, 0 = auto)</small></label>
+                    <input id="width" name="width" type="number" min="0" max="15360" value="0" class="form-input" placeholder="auto" />
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="height">Height <small>(px, 0 = auto)</small></label>
+                    <input id="height" name="height" type="number" min="0" max="15360" value="0" class="form-input" placeholder="auto" />
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="rotate">Rotate</label>
+                    <select id="rotate" name="rotate" class="form-select">
+                      <option value="0" selected>None</option>
+                      <option value="90">90&deg; CW</option>
+                      <option value="180">180&deg;</option>
+                      <option value="270">90&deg; CCW</option>
+                    </select>
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="flip">Flip</label>
+                    <select id="flip" name="flip" class="form-select">
+                      <option value="none" selected>None</option>
+                      <option value="h">Horizontal</option>
+                      <option value="v">Vertical</option>
+                    </select>
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="crop_aspect">Crop to Aspect</label>
+                    <select id="crop_aspect" name="crop_aspect" class="form-select">
+                      <option value="none" selected>None</option>
+                      <option value="1:1">1:1 (Square)</option>
+                      <option value="4:3">4:3</option>
+                      <option value="3:2">3:2</option>
+                      <option value="16:9">16:9 (Widescreen)</option>
+                      <option value="9:16">9:16 (Portrait)</option>
+                      <option value="21:9">21:9 (Ultrawide)</option>
+                    </select>
+                  </div>
+                  <div class="form-group" id="quality-group">
+                    <label class="form-label" for="quality">Quality <small>(JPEG/WebP)</small></label>
+                    <input id="quality" name="quality" type="number" min="1" max="100" value="85" class="form-input" />
+                  </div>
+                </div>
+
+                <!-- Section: Colour & Tone -->
+                <div class="options-section-label">Colour &amp; Tone</div>
+                <div class="options-grid">
+                  <div class="form-group">
+                    <label class="form-label">Brightness <span class="range-val" id="brightness-val">0</span></label>
+                    <input id="brightness" name="brightness" type="range" min="-100" max="100" value="0" class="form-range" />
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label">Contrast <span class="range-val" id="contrast-val">1.0</span></label>
+                    <input id="contrast" name="contrast" type="range" min="0" max="300" value="100" class="form-range" />
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label">Saturation <span class="range-val" id="saturation-val">1.0</span></label>
+                    <input id="saturation" name="saturation" type="range" min="0" max="300" value="100" class="form-range" />
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label">Gamma <span class="range-val" id="gamma-val">1.0</span></label>
+                    <input id="gamma" name="gamma" type="range" min="10" max="500" value="100" class="form-range" />
+                  </div>
+                </div>
+
+                <!-- Section: Filters -->
+                <div class="options-section-label">Filters</div>
+                <div class="options-grid">
+                  <div class="form-group">
+                    <label class="form-label">Blur <span class="range-val" id="blur-val">0</span></label>
+                    <input id="blur" name="blur" type="range" min="0" max="20" value="0" step="0.5" class="form-range" />
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label">Sharpen <span class="range-val" id="sharpen-val">0</span></label>
+                    <input id="sharpen" name="sharpen" type="range" min="0" max="5" value="0" step="0.5" class="form-range" />
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label">Noise <span class="range-val" id="noise-val">0</span></label>
+                    <input id="noise" name="noise" type="range" min="0" max="100" value="0" class="form-range" />
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label">Posterize <span class="range-val" id="posterize-val">off</span></label>
+                    <input id="posterize" name="posterize" type="range" min="0" max="32" value="0" class="form-range" />
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label">Pixelate <span class="range-val" id="pixelate-val">off</span></label>
+                    <input id="pixelate" name="pixelate" type="range" min="0" max="64" value="0" class="form-range" />
+                  </div>
+                </div>
+
+                <!-- Section: Effects -->
+                <div class="options-section-label">Effects</div>
+                <div class="toggle-row">
+                  <label class="toggle-label">
+                    <input id="grayscale" name="grayscale" type="checkbox" value="true" />
+                    <span>Grayscale</span>
+                  </label>
+                  <label class="toggle-label">
+                    <input id="sepia" name="sepia" type="checkbox" value="true" />
+                    <span>Sepia</span>
+                  </label>
+                  <label class="toggle-label">
+                    <input id="invert" name="invert" type="checkbox" value="true" />
+                    <span>Invert</span>
+                  </label>
+                  <label class="toggle-label">
+                    <input id="vignette" name="vignette" type="checkbox" value="true" />
+                    <span>Vignette</span>
+                  </label>
+                </div>
+
+              </div><!-- /image-options -->
+
+              <!-- ===== Format-specific options ===== -->
+              <div id="fmt-options" style="display:none;">
+                <div class="options-section-label">Format Settings</div>
+                <div class="options-grid">
+
+                  <!-- PNG -->
+                  <div class="form-group fmt-opt" data-formats="png">
+                    <label class="form-label" for="png_compression">PNG Compression</label>
+                    <select id="png_compression" name="png_compression" class="form-select">
+                      <option value="default" selected>Default</option>
+                      <option value="0">0 (None, fastest)</option>
+                      <option value="3">3 (Fast)</option>
+                      <option value="6">6 (Balanced)</option>
+                      <option value="9">9 (Smallest)</option>
+                    </select>
+                  </div>
+
+                  <!-- JPEG -->
+                  <div class="form-group fmt-opt" data-formats="jpg,jpeg">
+                    <label class="form-label" for="jpeg_subsampling">Chroma Subsampling</label>
+                    <select id="jpeg_subsampling" name="jpeg_subsampling" class="form-select">
+                      <option value="default" selected>Default (4:2:0)</option>
+                      <option value="yuv444p">4:4:4 (Best quality)</option>
+                      <option value="yuv422p">4:2:2 (Balanced)</option>
+                      <option value="yuv420p">4:2:0 (Smallest)</option>
+                    </select>
+                  </div>
+
+                  <!-- WebP -->
+                  <div class="form-group fmt-opt" data-formats="webp">
+                    <label class="form-label" for="webp_lossless">Mode</label>
+                    <select id="webp_lossless" name="webp_lossless" class="form-select">
+                      <option value="lossy" selected>Lossy</option>
+                      <option value="lossless">Lossless</option>
+                    </select>
+                  </div>
+                  <div class="form-group fmt-opt" data-formats="webp">
+                    <label class="form-label" for="webp_preset">Preset</label>
+                    <select id="webp_preset" name="webp_preset" class="form-select">
+                      <option value="default" selected>Default</option>
+                      <option value="photo">Photo</option>
+                      <option value="picture">Picture</option>
+                      <option value="drawing">Drawing</option>
+                      <option value="icon">Icon</option>
+                      <option value="text">Text</option>
+                    </select>
+                  </div>
+
+                  <!-- TIFF -->
+                  <div class="form-group fmt-opt" data-formats="tiff">
+                    <label class="form-label" for="tiff_compression">TIFF Compression</label>
+                    <select id="tiff_compression" name="tiff_compression" class="form-select">
+                      <option value="default" selected>Default (Packbits)</option>
+                      <option value="none">None</option>
+                      <option value="lzw">LZW</option>
+                      <option value="deflate">Deflate (ZIP)</option>
+                      <option value="jpeg">JPEG</option>
+                    </select>
+                  </div>
+
+                  <!-- GIF -->
+                  <div class="form-group fmt-opt" data-formats="gif">
+                    <label class="form-label" for="gif_colors">Max Colours</label>
+                    <select id="gif_colors" name="gif_colors" class="form-select">
+                      <option value="256" selected>256 (Full)</option>
+                      <option value="128">128</option>
+                      <option value="64">64</option>
+                      <option value="32">32</option>
+                      <option value="16">16</option>
+                      <option value="8">8</option>
+                      <option value="4">4</option>
+                    </select>
+                  </div>
+                  <div class="form-group fmt-opt" data-formats="gif">
+                    <label class="form-label" for="gif_dither">Dithering</label>
+                    <select id="gif_dither" name="gif_dither" class="form-select">
+                      <option value="bayer" selected>Bayer (Default)</option>
+                      <option value="sierra2_4a">Sierra Lite</option>
+                      <option value="none">None</option>
+                    </select>
+                  </div>
+
+                </div>
+              </div>
+
+            </div>
+
+            <button id="submit-btn" class="btn btn-primary" type="submit" disabled>
+              <span class="spinner"></span>
+              <span class="btn-text">&#9889; Convert &amp; Download</span>
+            </button>
+
+          </div>
+        </div>
+      </form>
+    </div>
+
+    <!-- Footer -->
+    <footer class="footer">
+      <p>Powered by <a href="https://ffmpeg.org" target="_blank" rel="noopener">FFmpeg</a> &amp;
+         <a href="https://pandoc.org" target="_blank" rel="noopener">Pandoc</a>.
+         Built with Flask.</p>
+    </footer>
+
+  </div>
+
+  <!-- Main JavaScript -->
+  <script src="/static/js/app.js"></script>
+</body>
+</html>
